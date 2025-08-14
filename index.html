@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Spin Tap</title>
+  <style>
+    :root {
+      --bg-start: #0f1226;
+      --bg-end: #0b1736;
+      --text: #eef2ff;
+      --muted: #c6ceff;
+      --accent: #6c8cff;
+      --glass: rgba(10, 12, 28, 0.46);
+      --glass-strong: rgba(8, 10, 26, 0.82);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(1000px 800px at 20% 0%, #12214b 0%, rgba(18, 33, 75, 0) 40%),
+                  radial-gradient(900px 700px at 100% 100%, #1a2b64 0%, rgba(26, 43, 100, 0) 40%),
+                  linear-gradient(180deg, var(--bg-start) 0%, var(--bg-end) 100%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+    }
+
+    #app { position: relative; width: 100vw; height: 100vh; }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    .hud {
+      position: absolute;
+      top: env(safe-area-inset-top, 12px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: linear-gradient(180deg, rgba(12,14,34,0.8), rgba(8,10,28,0.66));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 10px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+      user-select: none;
+      z-index: 10;
+    }
+    .stat {
+      display: grid;
+      grid-template-columns: auto;
+      align-items: center;
+      gap: 2px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      position: relative;
+      min-width: 92px;
+      text-align: center;
+    }
+    .stat span {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .stat strong {
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .stat::before {
+      content: "";
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      opacity: 0.9;
+    }
+    .stat.score::before { background: linear-gradient(180deg, #ff8585, #ff4d4d); }
+    .stat.level::before { background: linear-gradient(180deg, #ffd98a, #ffb800); }
+    .stat.best::before  { background: linear-gradient(180deg, #84a1ff, #5a74ff); }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      pointer-events: none;
+      padding: 20px;
+    }
+    .overlay-inner {
+      pointer-events: auto;
+      width: min(92vw, 560px);
+      background: var(--glass-strong);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: var(--radius);
+      padding: 22px 20px;
+      box-shadow: var(--shadow);
+      text-align: center;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: clamp(26px, 4vw, 36px);
+      letter-spacing: 0.4px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.35);
+    }
+    .subtitle {
+      margin: 0 0 14px 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .help {
+      text-align: left;
+      margin: 12px auto 18px auto;
+      padding-left: 18px;
+      color: #e8ecff;
+      max-width: 520px;
+      line-height: 1.6;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.35);
+    }
+
+    .settings {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+      margin: 12px auto 2px auto;
+      padding: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      max-width: 520px;
+      color: #e8ecff;
+    }
+    .settings label { font-size: 14px; color: var(--muted); }
+    .settings .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .settings input[type="range"] {
+      width: 100%;
+      -webkit-appearance: none;
+      background: transparent;
+      height: 24px;
+    }
+    .settings input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: rgba(255,255,255,0.22);
+      border-radius: 999px;
+    }
+    .settings input[type="range"]::-moz-range-track {
+      height: 6px;
+      background: rgba(255,255,255,0.22);
+      border-radius: 999px;
+    }
+    .settings input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      margin-top: -6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #7a93ff, #5a74ff);
+      border: 1px solid rgba(255,255,255,0.4);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    }
+    .settings input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #7a93ff, #5a74ff);
+      border: 1px solid rgba(255,255,255,0.4);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+    }
+    .settings .val {
+      min-width: 42px;
+      text-align: right;
+      font-weight: 700;
+    }
+    .settings select {
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+
+    .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      appearance: none;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      background: linear-gradient(180deg, #7a93ff, #5a74ff);
+      color: white;
+      box-shadow: 0 10px 20px rgba(90, 116, 255, 0.35);
+      cursor: pointer;
+      transition: transform 120ms ease, filter 120ms ease, opacity 120ms ease;
+      min-width: 160px;
+    }
+    .btn.secondary { background: linear-gradient(180deg, #2c2f48, #232742); box-shadow: 0 8px 16px rgba(0,0,0,0.35); }
+    .btn.ghost { background: transparent; border: 1px solid rgba(255,255,255,0.22); box-shadow: none; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn:active { transform: translateY(1px) scale(0.99); filter: brightness(0.98); }
+
+    .hidden { display: none; }
+
+    .ad-body { display: grid; gap: 12px; margin: 12px 0 6px 0; }
+    .ad-progress { width: 100%; height: 10px; background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; }
+    .ad-progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #7a93ff, #5a74ff); transition: width 100ms linear; }
+    .ad-count { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: #e8ecff; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Spin Tap" role="img"></canvas>
+
+    <div class="hud" id="hud">
+      <div class="stat score"><span id="labelScore">Skor</span><strong id="score">0</strong></div>
+      <div class="stat level"><span id="labelLevel">Seviye</span><strong id="level">1</strong></div>
+      <div class="stat best"><span id="labelBest">En iyi</span><strong id="best">0</strong></div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="overlay-inner">
+        <h1>Spin Tap</h1>
+        <p class="subtitle" id="subtitle">Top düşerken halkayı çevir ve rengi eşleştir!</p>
+        <ul class="help" id="helpList">
+          <li>Hedef: Renk eşleşirse puan; yanlışsa oyun biter.</li>
+          <li>Kontrol: Masaüstü boşluk/klik, mobil dokun.</li>
+          <li>Seviye: Her 5 puanda +1 renk (2 → 3 → 4). Hız da artar.</li>
+        </ul>
+
+        <div class="settings">
+          <label id="volumeLabel" for="volumeSlider">Ses Seviyesi</label>
+          <div class="row">
+            <input id="volumeSlider" type="range" min="0" max="100" step="1" value="70" />
+            <div class="val" id="volumeValue">70%</div>
+          </div>
+        </div>
+
+        <div class="settings" style="margin-top:10px;">
+          <label id="langLabel" for="langSelect">Dil</label>
+          <div class="row">
+            <select id="langSelect">
+              <option value="tr">Türkçe (TR)</option>
+              <option value="en">English (EN)</option>
+            </select>
+            <div></div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top: 12px;">
+          <button id="startBtn" class="btn">Başla</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="gameOverOverlay">
+      <div class="overlay-inner">
+        <h1 id="gameOverTitle">Oyun Bitti</h1>
+        <p class="subtitle" id="gameOverSubtitle">Reklam izleyerek kaldığın yerden devam edebilirsin.</p>
+        <div class="btn-row" style="margin-top: 8px; margin-bottom: 12px;">
+          <div class="stat" style="background: rgba(255,255,255,0.08);">
+            <span id="goLabelScore">Skor</span><strong id="finalScore">0</strong>
+          </div>
+          <div class="stat" style="background: rgba(255,255,255,0.08);">
+            <span id="goLabelBest">En iyi</span><strong id="finalBest">0</strong>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="rewardBtn" class="btn">Reklam İzle ve Devam Et</button>
+          <button id="retryBtn" class="btn">Tekrar Oyna</button>
+          <button id="menuBtn" class="btn secondary">Menü</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="adOverlay">
+      <div class="overlay-inner">
+        <h1 id="adTitle">Reklam Oynatılıyor (Test)</h1>
+        <p class="subtitle" id="adSubtitle">Ödül için reklamın bitmesini bekle.</p>
+        <div class="ad-body">
+          <div class="ad-progress"><div class="ad-progress-fill" id="adProgressFill"></div></div>
+          <div class="ad-count"><span id="adRemainingLabel">Kalan:</span> <strong id="adCountdown">5</strong> <span id="adSeconds">sn</span></div>
+        </div>
+        <div class="btn-row">
+          <button id="adCloseBtn" class="btn hidden">Devam Et</button>
+          <button id="adCancelBtn" class="btn ghost">İptal</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="appOpenOverlay">
+      <div class="overlay-inner">
+        <h1 id="appOpenTitle">Reklam</h1>
+        <p class="subtitle" id="appOpenSubtitle">Uygulama açılış reklamı (Test)</p>
+        <div class="ad-body">
+          <div class="ad-progress"><div class="ad-progress-fill" id="appOpenProgress"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // Ad Unit IDs (native köprü kullanır; web’de mock)
+    const REWARDED_AD_UNIT_ID = "ca-app-pub-6858485929245224/9437222842";
+    const APP_OPEN_AD_UNIT_ID = "ca-app-pub-6858485929245224/2333075674";
+
+    const COLORS = ["#ff4d4d", "#ffd166", "#4da3ff", "#4dff88"]; // Max 4 renk
+    const BEST_KEY = "colorTapBestScore";
+    const VOL_KEY = "colorTapVolume";
+    const LANG_KEY = "colorTapLang";
+
+    const I18N = {
+      tr: {
+        subtitle_start: "Top düşerken halkayı çevir ve rengi eşleştir!",
+        help_items: [
+          "Hedef: Renk eşleşirse puan; yanlışsa oyun biter.",
+          "Kontrol: Masaüstü boşluk/klik, mobil dokun.",
+          "Seviye: Her 5 puanda +1 renk (2 → 3 → 4). Hız da artar."
+        ],
+        settings_volume: "Ses Seviyesi",
+        settings_language: "Dil",
+        start: "Başla",
+        hud_score: "Skor",
+        hud_level: "Seviye",
+        hud_best: "En iyi",
+        game_over: "Oyun Bitti",
+        game_over_sub: "Reklam izleyerek kaldığın yerden devam edebilirsin.",
+        watch_and_continue: "Reklam İzle ve Devam Et",
+        play_again: "Tekrar Oyna",
+        menu: "Menü",
+        ad_title: "Reklam Oynatılıyor (Test)",
+        ad_sub: "Ödül için reklamın bitmesini bekle.",
+        ad_remaining: "Kalan",
+        ad_continue: "Devam Et",
+        ad_cancel: "İptal",
+        seconds_short: "sn",
+        app_open_title: "Reklam",
+        app_open_sub: "Uygulama açılış reklamı (Test)"
+      },
+      en: {
+        subtitle_start: "Rotate the ring to match the falling ball!",
+        help_items: [
+          "Goal: Score by matching colors; wrong color ends the game.",
+          "Controls: Space/click on desktop, tap on mobile.",
+          "Level: Every 5 points adds +1 color (2 → 3 → 4). Speeds increase."
+        ],
+        settings_volume: "Volume",
+        settings_language: "Language",
+        start: "Start",
+        hud_score: "Score",
+        hud_level: "Level",
+        hud_best: "Best",
+        game_over: "Game Over",
+        game_over_sub: "Watch an ad to continue where you left off.",
+        watch_and_continue: "Watch Ad & Continue",
+        play_again: "Play Again",
+        menu: "Menu",
+        ad_title: "Ad Playing (Test)",
+        ad_sub: "Please wait until the ad finishes to earn a reward.",
+        ad_remaining: "Remaining",
+        ad_continue: "Continue",
+        ad_cancel: "Cancel",
+        seconds_short: "s",
+        app_open_title: "Ad",
+        app_open_sub: "App Open Ad (Test)"
+      }
+    };
+
+    let lang = (localStorage.getItem(LANG_KEY) || "tr");
+    if (!I18N[lang]) lang = "tr";
+
+    // DOM
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const hudScore = document.getElementById("score");
+    const hudLevel = document.getElementById("level");
+    const hudBest  = document.getElementById("best");
+    const labelScore = document.getElementById("labelScore");
+    const labelLevel = document.getElementById("labelLevel");
+    const labelBest  = document.getElementById("labelBest");
+
+    const startOverlay = document.getElementById("startOverlay");
+    const subtitleEl = document.getElementById("subtitle");
+    const helpList = document.getElementById("helpList");
+    const startBtn = document.getElementById("startBtn");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const volumeValue = document.getElementById("volumeValue");
+    const volumeLabel = document.getElementById("volumeLabel");
+    const langLabel = document.getElementById("langLabel");
+    const langSelect = document.getElementById("langSelect");
+
+    const gameOverOverlay = document.getElementById("gameOverOverlay");
+    const gameOverTitle = document.getElementById("gameOverTitle");
+    const gameOverSubtitle = document.getElementById("gameOverSubtitle");
+    const goLabelScore = document.getElementById("goLabelScore");
+    const goLabelBest = document.getElementById("goLabelBest");
+    const finalScore = document.getElementById("finalScore");
+    const finalBest = document.getElementById("finalBest");
+    const retryBtn = document.getElementById("retryBtn");
+    const menuBtn = document.getElementById("menuBtn");
+    const rewardBtn = document.getElementById("rewardBtn");
+
+    const adOverlay = document.getElementById("adOverlay");
+    const adTitle = document.getElementById("adTitle");
+    const adSubtitle = document.getElementById("adSubtitle");
+    const adRemainingLabel = document.getElementById("adRemainingLabel");
+    const adCountdown = document.getElementById("adCountdown");
+    const adSeconds = document.getElementById("adSeconds");
+    const adProgressFill = document.getElementById("adProgressFill");
+    const adCloseBtn = document.getElementById("adCloseBtn");
+    const adCancelBtn = document.getElementById("adCancelBtn");
+
+    const appOpenOverlay = document.getElementById("appOpenOverlay");
+    const appOpenTitle = document.getElementById("appOpenTitle");
+    const appOpenSubtitle = document.getElementById("appOpenSubtitle");
+    const appOpenProgress = document.getElementById("appOpenProgress");
+
+    // State
+    const state = {
+      screen: "start", // start | playing | over
+      score: 0,
+      best: Number(localStorage.getItem(BEST_KEY) || 0),
+      level: 1,               // 1 → 2 renk, 2 → 3 renk, 3+ → 4 renk
+      continuesUsed: 0,
+      maxContinues: 1,
+      pendingContinue: null
+    };
+
+    // Responsive
+    let width = 0, height = 0, dpr = Math.max(1, window.devicePixelRatio || 1);
+    let centerX = 0, centerY = 0, minDim = 0;
+
+    const ring = {
+      radius: 120,
+      thickness: 24,
+      angleAuto: 0,
+      userAngle: 0,
+      targetUserAngle: 0,
+      autoSpeed: 0.9,
+      userTurnSpeed: 10.0
+    };
+
+    const ball = {
+      y: 0,
+      radius: 14,
+      colorIndex: 0,
+      speed: 220,
+      active: false,
+      prevY: 0
+    };
+
+    // Utils
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function mod(a, n) { return ((a % n) + n) % n; }
+
+    // Progression
+    function getLevelFromScore(score) { return 1 + Math.floor(score / 5); }
+    function getActiveColors() { return Math.min(4, 1 + state.level); } // 1→2, 2→3, 3+→4
+
+    // I18N
+    function applyTranslations() {
+      const d = I18N[lang];
+      subtitleEl.textContent = d.subtitle_start;
+      helpList.innerHTML = d.help_items.map(it => `<li>${it}</li>`).join("");
+      volumeLabel.textContent = d.settings_volume;
+      langLabel.textContent = d.settings_language;
+      startBtn.textContent = d.start;
+
+      labelScore.textContent = d.hud_score;
+      labelLevel.textContent = d.hud_level;
+      labelBest.textContent  = d.hud_best;
+      goLabelScore.textContent = d.hud_score;
+      goLabelBest.textContent = d.hud_best;
+
+      gameOverTitle.textContent = d.game_over;
+      gameOverSubtitle.textContent = d.game_over_sub;
+      rewardBtn.textContent = d.watch_and_continue;
+      retryBtn.textContent = d.play_again;
+      menuBtn.textContent = d.menu;
+
+      adTitle.textContent = d.ad_title;
+      adSubtitle.textContent = d.ad_sub;
+      adRemainingLabel.textContent = d.ad_remaining + ":";
+      adCloseBtn.textContent = d.ad_continue;
+      adCancelBtn.textContent = d.ad_cancel;
+      adSeconds.textContent = d.seconds_short;
+
+      appOpenTitle.textContent = d.app_open_title;
+      appOpenSubtitle.textContent = d.app_open_sub;
+
+      langSelect.value = lang;
+    }
+
+    // Web Audio (ambient bgm + sfx)
+    let audioCtx = null, masterGain = null, bgmNodes = null, bgmInterval = null;
+    let volume = clamp(Number(localStorage.getItem(VOL_KEY)), 0, 1);
+    if (!Number.isFinite(volume)) volume = 0.7;
+
+    function initAudio() {
+      if (audioCtx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = volume;
+      masterGain.connect(audioCtx.destination);
+    }
+    async function ensureAudio() {
+      if (!audioCtx) initAudio();
+      if (audioCtx && audioCtx.state !== "running") {
+        try { await audioCtx.resume(); } catch (_) {}
+      }
+      startBgmAmbient();
+    }
+    function setVolume(vol) {
+      volume = clamp(vol, 0, 1);
+      if (masterGain) masterGain.gain.value = volume;
+      try { localStorage.setItem(VOL_KEY, String(volume)); } catch (_){}
+      const val = Math.round(volume * 100);
+      volumeSlider.value = String(val);
+      volumeValue.textContent = `${val}%`;
+    }
+
+    function playTone(freq, gain, dur, attack=0.005, decay=0.04, release=0.06, type="sine") {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(gain, now + attack);
+      g.gain.linearRampToValueAtTime(gain * 0.6, now + attack + decay);
+      g.gain.linearRampToValueAtTime(0.0001, now + attack + decay + release);
+      o.connect(g).connect(masterGain);
+      o.start(now);
+      o.stop(now + dur);
+      o.onended = () => { g.disconnect(); };
+    }
+    function playSpin() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      const f = audioCtx.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = 1600;
+      o.type = "triangle";
+      o.frequency.setValueAtTime(420, now);
+      o.frequency.exponentialRampToValueAtTime(740, now + 0.12);
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.20);
+      o.connect(f).connect(g).connect(masterGain);
+      o.start(now);
+      o.stop(now + 0.21);
+    }
+    function playMatch() {
+      if (!audioCtx) return;
+      const base = 660, steps = [0, 4, 7];
+      steps.forEach((st, i) => {
+        setTimeout(() => playTone(base * Math.pow(2, st/12), 0.20, 0.18, 0.005, 0.03, 0.12, "sine"), i * 60);
+      });
+    }
+    function playFail() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      const f = audioCtx.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = 900;
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(360, now);
+      o.frequency.exponentialRampToValueAtTime(120, now + 0.5);
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.28, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+      o.connect(f).connect(g).connect(masterGain);
+      o.start(now);
+      o.stop(now + 0.68);
+    }
+    function startBgmAmbient() {
+      if (!audioCtx || bgmNodes) return;
+      const now = audioCtx.currentTime;
+
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 900; lp.Q.value = 0.7;
+      const bgGain = audioCtx.createGain();
+      bgGain.gain.setValueAtTime(0.10, now);
+
+      const o1 = audioCtx.createOscillator();
+      const o2 = audioCtx.createOscillator();
+      o1.type = "sine"; o2.type = "sine";
+      o1.frequency.value = 220; // A3
+      o2.frequency.value = 220 * Math.pow(2, 7/12); // E4
+      const o1g = audioCtx.createGain(), o2g = audioCtx.createGain();
+      o1g.gain.value = 0.12; o2g.gain.value = 0.10;
+
+      o1.connect(o1g).connect(lp);
+      o2.connect(o2g).connect(lp);
+      lp.connect(bgGain).connect(masterGain);
+
+      o1.start(now); o2.start(now);
+
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      lfo.type = "sine"; lfo.frequency.value = 0.08;
+      lfoGain.gain.value = 20; // ±20 Hz
+      lfo.connect(lfoGain);
+      lfoGain.connect(o2.frequency);
+      lfo.start(now);
+
+      const chords = [
+        [220, 220*Math.pow(2,7/12)],   // A
+        [293.66, 293.66*Math.pow(2,7/12)], // D
+        [329.63, 329.63*Math.pow(2,7/12)]  // E
+      ];
+      let ci = 0;
+      function setChord(idx) {
+        o1.frequency.setTargetAtTime(chords[idx][0], audioCtx.currentTime, 0.8);
+        o2.frequency.setTargetAtTime(chords[idx][1], audioCtx.currentTime, 0.8);
+      }
+      setChord(ci);
+      bgmInterval = setInterval(() => { ci = (ci + 1) % chords.length; setChord(ci); }, 8000);
+
+      bgmNodes = { o1, o2, o1g, o2g, lp, bgGain, lfo, lfoGain };
+    }
+
+    // HUD
+    function updateHud() {
+      hudScore.textContent = String(state.score);
+      hudLevel.textContent = String(state.level);
+      hudBest.textContent = String(state.best);
+    }
+
+    function setScreen(name) {
+      state.screen = name;
+      if (name === "start") {
+        startOverlay.classList.remove("hidden");
+        gameOverOverlay.classList.add("hidden");
+      } else if (name === "playing") {
+        startOverlay.classList.add("hidden");
+        gameOverOverlay.classList.add("hidden");
+      } else {
+        startOverlay.classList.add("hidden");
+        gameOverOverlay.classList.remove("hidden");
+        rewardBtn.classList.toggle("hidden", !(state.continuesUsed < state.maxContinues));
+      }
+    }
+
+    // Layout
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.max(1, window.devicePixelRatio || 1);
+      width = Math.round(rect.width * dpr);
+      height = Math.round(rect.height * dpr);
+
+      canvas.width = width;
+      canvas.height = height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+
+      centerX = rect.width / 2;
+      centerY = rect.height * 0.62; // Daha aşağı
+      minDim = Math.min(rect.width, rect.height);
+
+      ring.radius = Math.max(70, Math.min(220, minDim * 0.28));
+      ring.thickness = clamp(minDim * 0.045, 14, 36);
+      ball.radius = clamp(ring.thickness * 0.6, 10, 18);
+      recomputeSpeeds();
+
+      if (state.screen !== "over") { resetBall(); }
+    }
+
+    function recomputeSpeeds() {
+      const lvl = state.level;
+      ring.autoSpeed = 0.6 + (lvl - 1) * 0.12;
+      ball.speed = (minDim * 0.34) + (lvl - 1) * (minDim * 0.08);
+    }
+
+    function updateProgression() {
+      const newLevel = getLevelFromScore(state.score);
+      if (newLevel !== state.level) {
+        state.level = newLevel;
+        recomputeSpeeds();
+      }
+      updateHud();
+    }
+
+    // Game flow
+    function startGame() {
+      state.score = 0;
+      state.level = 1;
+      state.continuesUsed = 0;
+      state.pendingContinue = null;
+      updateHud();
+      recomputeSpeeds();
+      ring.angleAuto = 0;
+      ring.userAngle = 0;
+      ring.targetUserAngle = 0;
+      resetBall();
+      setScreen("playing");
+    }
+
+    function triggerGameOver(cause) {
+      playFail();
+      state.pendingContinue = (cause === "mismatch")
+        ? { cause: "mismatch", ballColor: ball.colorIndex }
+        : { cause: "missed" };
+      gameOver();
+    }
+
+    function gameOver() {
+      setScreen("over");
+      if (state.score > state.best) {
+        state.best = state.score;
+        localStorage.setItem(BEST_KEY, String(state.best));
+      }
+      finalScore.textContent = String(state.score);
+      finalBest.textContent = String(state.best);
+      updateHud();
+    }
+
+    function resetBall() {
+      ball.active = true;
+      ball.y = -ball.radius * 2;
+      ball.prevY = ball.y;
+      const active = getActiveColors();
+      ball.colorIndex = Math.floor(Math.random() * active);
+    }
+    function spawnBallFromTopWithColor(colorIndex) {
+      const active = getActiveColors();
+      ball.active = true;
+      ball.colorIndex = clamp(colorIndex, 0, active - 1);
+      ball.y = -ball.radius * 2;
+      ball.prevY = ball.y;
+    }
+
+    // Geometry
+    function getHitLineY() { return centerY - ring.radius; }
+
+    function getRingColorIndexAtWorldAngle(worldAngle) {
+      const totalAngle = ring.angleAuto + ring.userAngle;
+      const active = getActiveColors();
+      const segAngle = (Math.PI * 2) / active;
+      const localAngle = mod(worldAngle - totalAngle, Math.PI * 2);
+      return Math.floor(localAngle / segAngle); // 0..active-1
+    }
+
+    // Input
+    function handleInputRotate() {
+      if (state.screen !== "playing") return;
+      const step = (Math.PI * 2) / getActiveColors();
+      ring.targetUserAngle += step;
+      playSpin();
+    }
+
+    // Rendering
+    function clear() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+    function drawRing() {
+      const cx = centerX, cy = centerY;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.lineWidth = ring.thickness;
+      ctx.lineCap = "butt";
+      const totalAngle = ring.angleAuto + ring.userAngle;
+
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 20;
+      ctx.shadowOffsetY = 6;
+
+      const active = getActiveColors();
+      const segAngle = (Math.PI * 2) / active;
+      for (let i = 0; i < active; i++) {
+        ctx.beginPath();
+        const segStart = totalAngle + i * segAngle;
+        const segEnd = segStart + segAngle;
+        ctx.strokeStyle = COLORS[i];
+        ctx.arc(0, 0, ring.radius, segStart, segEnd, false);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawBall() {
+      if (!ball.active) return;
+      const cx = centerX, y = ball.y;
+      const grd = ctx.createRadialGradient(cx - ball.radius * 0.4, y - ball.radius * 0.4, ball.radius * 0.1, cx, y, ball.radius);
+      grd.addColorStop(0, "#ffffff");
+      grd.addColorStop(0.1, "#ffffff");
+      grd.addColorStop(0.11, COLORS[ball.colorIndex]);
+      grd.addColorStop(1, COLORS[ball.colorIndex]);
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 6;
+      ctx.beginPath();
+      ctx.fillStyle = grd;
+      ctx.arc(cx, y, ball.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCenterGlow() {
+      const glowRadius = ring.radius * 0.5;
+      const grd = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, glowRadius);
+      grd.addColorStop(0, "rgba(108, 140, 255, 0.15)");
+      grd.addColorStop(1, "rgba(108, 140, 255, 0.0)");
+      ctx.beginPath();
+      ctx.fillStyle = grd;
+      ctx.arc(centerX, centerY, glowRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Loop
+    let lastTime = performance.now();
+
+    function update(dt) {
+      ring.angleAuto += ring.autoSpeed * dt;
+
+      const diff = ring.targetUserAngle - ring.userAngle;
+      if (Math.abs(diff) > 1e-4) {
+        const step = Math.sign(diff) * ring.userTurnSpeed * dt;
+        ring.userAngle = (Math.abs(step) >= Math.abs(diff)) ? ring.targetUserAngle : (ring.userAngle + step);
+      }
+
+      if (state.screen !== "playing") return;
+
+      if (ball.active) {
+        ball.prevY = ball.y;
+        ball.y += ball.speed * dt;
+
+        const hitLineY = getHitLineY();
+        if (ball.prevY < hitLineY && ball.y >= hitLineY) {
+          const topWorldAngle = -Math.PI / 2;
+          const ringColorIndex = getRingColorIndexAtWorldAngle(topWorldAngle);
+          if (ringColorIndex === ball.colorIndex) {
+            state.score += 1;
+            playMatch();
+            updateProgression();
+            ball.active = false;
+            setTimeout(() => { resetBall(); }, 140);
+          } else {
+            ball.active = false;
+            triggerGameOver("mismatch");
+          }
+        }
+
+        if (ball.y - ball.radius > canvas.getBoundingClientRect().height + 10) {
+          ball.active = false;
+          triggerGameOver("missed");
+        }
+      }
+    }
+
+    function draw() {
+      clear();
+      drawCenterGlow();
+      drawRing();
+      drawBall();
+    }
+
+    function loop(now) {
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+      const dt = clamp(rawDt, 0, 1 / 20);
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Ads bridge + mock
+    function hasNativeRewardedBridge() {
+      return typeof window.AndroidRewardedAds === "object" &&
+             typeof window.AndroidRewardedAds.showRewardedAd === "function";
+    }
+    function hasNativeAppOpenBridge() {
+      return typeof window.AndroidAppOpenAds === "object" &&
+             typeof window.AndroidAppOpenAds.showAppOpenAd === "function";
+    }
+
+    function showRewardedAd() {
+      return new Promise((resolve, reject) => {
+        if (hasNativeRewardedBridge()) {
+          try {
+            window.__admobRewardResolve = () => { resolve(true); cleanup(); };
+            window.__admobRewardReject = (m) => { reject(new Error(m || "Ad failed")); cleanup(); };
+            window.__admobAdClosed = () => {};
+            function cleanup() {
+              setTimeout(() => {
+                delete window.__admobRewardResolve;
+                delete window.__admobRewardReject;
+                delete window.__admobAdClosed;
+              }, 0);
+            }
+            window.AndroidRewardedAds.showRewardedAd();
+            return;
+          } catch (e) {}
+        }
+        runMockAd().then(() => resolve(true)).catch(reject);
+      });
+    }
+
+    let mockTimer = null;
+    function runMockAd(durationSec = 5) {
+      return new Promise((resolve, reject) => {
+        let t = durationSec;
+        adCountdown.textContent = String(t);
+        adProgressFill.style.width = "0%";
+        adCloseBtn.classList.add("hidden");
+        adOverlay.classList.remove("hidden");
+
+        const total = durationSec;
+        mockTimer = setInterval(() => {
+          t -= 1;
+          const p = clamp(1 - (t / total), 0, 1);
+          adProgressFill.style.width = (p * 100).toFixed(1) + "%";
+          adCountdown.textContent = String(Math.max(0, t));
+          if (t <= 0) {
+            clearInterval(mockTimer); mockTimer = null;
+            adCloseBtn.classList.remove("hidden");
+            try { adCloseBtn.focus({ preventScroll: true }); } catch(_){}
+          }
+        }, 1000);
+
+        function cleanup() {
+          if (mockTimer) { clearInterval(mockTimer); mockTimer = null; }
+          adOverlay.classList.add("hidden");
+        }
+        adCloseBtn.onclick = () => { cleanup(); resolve(true); };
+        adCancelBtn.onclick = () => { cleanup(); reject(new Error("Ad cancelled")); };
+      });
+    }
+
+    window.admobRewardEarned = function () { if (window.__admobRewardResolve) window.__admobRewardResolve(); };
+    window.admobRewardFailed = function (msg) { if (window.__admobRewardReject) window.__admobRewardReject(msg); };
+    window.admobAdClosed = function () { if (window.__admobAdClosed) window.__admobAdClosed(); };
+
+    async function tryContinueWithReward() {
+      if (state.continuesUsed >= state.maxContinues) return;
+      rewardBtn.disabled = true;
+      try {
+        await showRewardedAd();
+        continueFromPending();
+      } catch (e) {
+      } finally {
+        rewardBtn.disabled = false;
+      }
+    }
+
+    function continueFromPending() {
+      if (!state.pendingContinue) return;
+      state.continuesUsed += 1;
+      setScreen("playing");
+      if (state.pendingContinue.cause === "mismatch") {
+        const color = state.pendingContinue.ballColor ?? Math.floor(Math.random() * getActiveColors());
+        spawnBallFromTopWithColor(color);
+      } else {
+        resetBall();
+      }
+      state.pendingContinue = null;
+    }
+
+    function showAppOpenAd() {
+      if (hasNativeAppOpenBridge()) {
+        try { window.AndroidAppOpenAds.showAppOpenAd(); return; } catch (e) {}
+      }
+      runMockAppOpenAd();
+    }
+
+    let appOpenTimer = null;
+    function runMockAppOpenAd(durationSec = 3) {
+      appOpenOverlay.classList.remove("hidden");
+      let t = 0;
+      appOpenProgress.style.width = "0%";
+      appOpenTimer = setInterval(() => {
+        t += 0.1;
+        const p = clamp(t / durationSec, 0, 1);
+        appOpenProgress.style.width = (p * 100).toFixed(1) + "%";
+        if (t >= durationSec) {
+          clearInterval(appOpenTimer); appOpenTimer = null;
+          appOpenOverlay.classList.add("hidden");
+        }
+      }, 100);
+    }
+
+    // Events
+    function onPrimaryAction(e) {
+      if (e && typeof e.preventDefault === "function") e.preventDefault();
+      ensureAudio();
+
+      if (state.screen === "start") { startGame(); return; }
+      if (state.screen === "over") { startGame(); return; }
+      handleInputRotate();
+    }
+
+    canvas.addEventListener("pointerdown", onPrimaryAction, { passive: false });
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") { e.preventDefault(); onPrimaryAction(e); }
+    }, { passive: false });
+
+    startBtn.addEventListener("click", (e) => { e.preventDefault(); onPrimaryAction(e); });
+    retryBtn.addEventListener("click", (e) => { e.preventDefault(); onPrimaryAction(e); });
+    menuBtn.addEventListener("click", (e) => { e.preventDefault(); setScreen("start"); });
+    rewardBtn.addEventListener("click", (e) => { e.preventDefault(); tryContinueWithReward(); });
+
+    // Volume + Language
+    const initVol = Math.round((Number(localStorage.getItem(VOL_KEY)) || 0.7) * 100);
+    volumeSlider.value = String(initVol);
+    volumeValue.textContent = `${initVol}%`;
+    volumeSlider.addEventListener("input", () => {
+      setVolume(Number(volumeSlider.value) / 100);
+    });
+
+    langSelect.value = lang;
+    langSelect.addEventListener("change", () => {
+      lang = langSelect.value;
+      try { localStorage.setItem(LANG_KEY, lang); } catch (_){}
+      applyTranslations();
+    });
+
+    // Resize & visibility
+    window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", () => setTimeout(resize, 50));
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) { showAppOpenAd(); }
+    });
+
+    // Init
+    applyTranslations();
+    updateHud();
+    resize();
+    setScreen("start");
+    requestAnimationFrame((t) => { lastTime = t; requestAnimationFrame(loop); });
+
+    // Launch app open
+    setTimeout(() => { showAppOpenAd(); }, 200);
+  </script>
+</body>
+</html>
